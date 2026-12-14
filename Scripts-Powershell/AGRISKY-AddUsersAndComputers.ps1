@@ -73,7 +73,7 @@ function Format-Identifiant {
     ($SansAccent.ToLower() -replace "[\s']", '' -replace '[^a-z0-9-]', '')
 }
 
-# "AGRISKY/Utilisateurs/INF" -> "OU=INF,OU=Utilisateurs,OU=AGRISKY,DC=agrisky,DC=lan"
+# "Utilisateurs/INF" -> "OU=INF,OU=Utilisateurs,DC=agrisky,DC=lan"
 function ConvertTo-OuDN {
     param([string]$Chemin)
     $Parties = $Chemin.Trim('/').Split('/')

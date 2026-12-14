@@ -8,7 +8,7 @@
     Entrée : Export-AD-Structure.csv (Fichier > Télécharger > CSV sur l'onglet « Structure AD »)
       Colonnes : Type, Nom, Emplacement, Description, Remarques, MembreDe
         - Type        : OU, GG (global), DL (domaine local), GU (universel)
-        - Emplacement : chemin de l'OU parente (ex. AGRISKY/Groupes/Roles) ; vide = racine du domaine
+        - Emplacement : chemin de l'OU parente (ex. Groupes/Roles) ; vide = racine du domaine (pas d'OU racine AGRISKY)
         - MembreDe    : groupes dont l'objet doit être membre, séparés par des virgules (AGDLP)
 
     Trois passes, dans cet ordre :
@@ -60,7 +60,7 @@ $Domaine    = Get-ADDomain
 $DomainDN   = $Domaine.DistinguishedName
 $DomainSID  = $Domaine.DomainSID.Value
 
-# "AGRISKY/Groupes/Roles" -> "OU=Roles,OU=Groupes,OU=AGRISKY,DC=agrisky,DC=lan" ; vide -> racine du domaine
+# "Groupes/Roles" -> "OU=Roles,OU=Groupes,DC=agrisky,DC=lan" ; vide -> racine du domaine
 function ConvertTo-OuDN {
     param([string]$Chemin)
     $Chemin = "$Chemin".Trim().Trim('/')
@@ -93,7 +93,7 @@ Write-Log "Début du traitement : $($Lignes.Count) lignes dans $FichierStructure
 #endregion
 
 #region --- Passe 1 : OU -------------------------------------------------------------------------
-# Tri par profondeur : AGRISKY, puis AGRISKY/Postes, puis AGRISKY/Postes/ORL...
+# Tri par profondeur : Postes, puis Postes/ORL, puis Postes/ORL/Standard...
 $OUs = $Lignes | Where-Object { $_.Type.Trim() -eq 'OU' } |
        Sort-Object { if ("$($_.Emplacement)".Trim()) { "$($_.Emplacement)".Trim('/').Split('/').Count } else { 0 } }
 
