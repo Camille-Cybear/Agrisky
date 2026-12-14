@@ -164,6 +164,8 @@ Règles :
 - **Un compte d'un niveau ne se connecte jamais à une machine d'un niveau inférieur** (un `-A0` ne se connecte pas sur un poste).
 - **Connexion uniquement depuis le bastion** pour les `-A0` et `-A1`.
 - **Pas de messagerie, pas d'Internet** pour les comptes d'administration ; membres du groupe *Protected Users*.
+- **UPN** : `<compte en minuscules>@agrisky.lan` (ex. `jd0042i-a1@agrisky.lan`), sans adresse mail ; compte sensible non délégable, rangé dans `_ADMIN/Comptes-T<n>`.
+- **Création et renouvellement** : onglet « Comptes admin » du registre, export « Export AD - Comptes admin », script `AGRISKY-AddAdminAccounts.ps1`.
 - Le compte `Administrateur` intégré est renommé, désactivé en usage courant, et son mot de passe conservé sous enveloppe / coffre.
 
 ### Comptes de service
