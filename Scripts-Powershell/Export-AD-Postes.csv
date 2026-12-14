@@ -1,0 +1,7 @@
+Nom,OU,Site,Description,Matricule,ConnexionExclusive,Groupes
+ORL-PF0001,Postes/ORL/Standard,ORL,Poste fixe Informatique,JD0042I,Non,
+ORL-PF0002,Postes/ORL/Standard,ORL,Poste fixe RH,AL0043I,Non,
+ORL-PF0003,Postes/ORL/Paiement,ORL,Poste comptable dedie paiement,PM0044I,Oui,
+ORL-PF0004,Postes/ORL/Conception,ORL,Station Bureau d'etudes,CB0045I,Non,GG_PC_Conception
+SAR-PF0005,Postes/SAR/Partages,SAR,Poste partage Atelier Saran,LD0046I,Non,GG_PC_Partages
+NOM-PP0006,Postes/Portables,NOM,Portable nomade SAV,SM0047E,Non,
