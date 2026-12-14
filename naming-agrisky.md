@@ -381,6 +381,17 @@ Format : **`<CIBLE>_<PORTEE>_<Fonction>`**
 | `U_ALL_Imprimantes` | `Utilisateurs` | Imprimante partagée COMMUN |
 | `U_SAR_HorairesConnexion` | `Utilisateurs/USR` | Déconnexion en fin de plage horaire (les plages sont portées par les comptes) |
 
+**Lecteurs réseau** (`U_ALL_LecteursReseau`, préférences filtrées par groupe) :
+
+| Lettre | Chemin | Pour qui |
+|---|---|---|
+| `P:` | `\\agrisky.lan\perso\<matricule>` | tous |
+| `S:` | `\\agrisky.lan\partages\<POPULATION>` | membres de `GG_<POP>_Tous` |
+| `T:` | `\\agrisky.lan\partages\Commun` | tous |
+| `R:` | `\\agrisky.lan\partages\Plans` | `GG_USR_Conception` (écriture), `GG_USR_Production` (lecture) |
+
+Les GPO et leurs paramètres sont posés par `AGRISKY-CreateGPO.ps1` à partir de l'onglet « GPO » du registre.
+
 Aucune GPO autre que la *Default Domain Policy* n'est liée à la racine du domaine, et aucune GPO de restriction ne s'applique aux comptes et postes d'administration.
 
 La **stratégie de mot de passe** reste dans la *Default Domain Policy* : pour les comptes du domaine, elle ne s'applique que si elle est liée à la racine du domaine ; les exigences plus fortes pour les administrateurs passent par une stratégie de mot de passe affinée (PSO) nommée `PSO_Admins`.

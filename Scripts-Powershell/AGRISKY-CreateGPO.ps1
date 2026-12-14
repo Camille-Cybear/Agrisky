@@ -18,19 +18,37 @@
          ce qui accélère l'application et évite de paramétrer au mauvais endroit ;
       3. liaison à l'OU, puis ordre du lien.
 
-    Les GPO sont créées vides : les paramètres se règlent ensuite dans la console de gestion des
-    stratégies de groupe, chaque modification étant tracée par un ticket GLPI.
+      4. pose des paramètres de la GPO (passe 2, désactivable avec -SansParametres) :
+         - C_ALL_SecuriteBitLocker          : XTS-AES 256, clé de récupération sauvegardée dans l'AD
+                                              (le chiffrement lui-même s'active sur chaque poste)
+         - C_ALL_DurcissementPostes         : pare-feu actif sur les 3 profils, SMBv1 serveur et client
+                                              coupés, GG_ADM_T2_Postes administrateurs locaux
+         - C_CONCEPTION_BlocageUSB          : refus d'accès à tous les stockages amovibles
+         - C_PAIEMENT_RestrictionNavigation : Edge limité au site bancaire (-SiteBanque)
+         - C_PARTAGES_OuvertureSession      : ouverture de session réservée à GG_SAR_Tous et aux administrateurs
+         - C_SERVEURS_AdminsLocaux          : GG_ADM_T1_Serveurs administrateurs locaux
+         - U_ALL_LecteursReseau             : lecteurs perso, population, Commun et Plans, filtrés par groupe
+         - U_ALL_Imprimantes                : imprimante partagée (-Imprimante)
+         - U_SAR_HorairesConnexion          : non automatisée (voir avertissement du journal)
+       Les paramètres sont réécrits à chaque exécution avec les mêmes valeurs : relancer le script
+       remet une GPO modifiée à la main dans l'état du registre.
 
-    Idempotent : une GPO ou un lien qui existe déjà est ignoré. Le script ne supprime, ne délie
-    et ne modifie jamais le contenu d'une GPO existante. La Default Domain Policy est ignorée.
+    Idempotent : une GPO ou un lien qui existe déjà est ignoré. Le script ne supprime ni ne délie
+    jamais rien. La Default Domain Policy est ignorée.
 
 .EXAMPLE
-    .\AGRISKY-CreateGPO.ps1 -WhatIf -Verbose     # simulation
-    .\AGRISKY-CreateGPO.ps1 -Verbose              # création réelle
+    .\AGRISKY-CreateGPO.ps1 -WhatIf -Verbose                              # simulation
+    .\AGRISKY-CreateGPO.ps1 -Verbose                                       # création, liens et paramètres
+    .\AGRISKY-CreateGPO.ps1 -SiteBanque 'www.mabanque.fr' -Verbose         # site bancaire réel
+    .\AGRISKY-CreateGPO.ps1 -SansParametres -Verbose                       # GPO vides et liens seulement
 #>
 [CmdletBinding(SupportsShouldProcess)]
 param(
-    [string]$FichierGpo = (Join-Path $PSScriptRoot 'Export-AD-GPO.csv')
+    [string]$FichierGpo = (Join-Path $PSScriptRoot 'Export-AD-GPO.csv'),
+    [string]$SiteBanque = 'banque.example.fr',              # à remplacer par le domaine réel de la banque
+    [string]$Imprimante = '\\ORL-SRV01\COMMUN',            # file d'impression partagée
+    [hashtable]$Lecteurs = @{ Perso = 'P'; Population = 'S'; Commun = 'T'; Plans = 'R' },
+    [switch]$SansParametres
 )
 
 $ErrorActionPreference = 'Stop'
@@ -58,7 +76,10 @@ if (-not (Test-Path $FichierGpo)) { throw "Fichier introuvable : $FichierGpo" }
 $Lignes = @(Import-Csv -Path $FichierGpo -Delimiter ',' -Encoding UTF8 |
             Where-Object { "$($_.Nom)".Trim() })
 
-$DomainDN = (Get-ADDomain).DistinguishedName
+$Domaine  = Get-ADDomain
+$DomainDN = $Domaine.DistinguishedName
+$DnsRoot  = $Domaine.DNSRoot
+$NetBIOS  = $Domaine.NetBIOSName
 
 # "Postes/ORL/Conception" -> "OU=Conception,OU=ORL,OU=Postes,DC=agrisky,DC=lan" ; vide -> racine du domaine
 function ConvertTo-OuDN {
@@ -83,11 +104,11 @@ function Get-GpoParNom {
 # Ordre de traitement : par OU, puis par ordre de lien, pour que les liens soient posés dans l'ordre voulu
 $Lignes = $Lignes | Sort-Object { "$($_.OU)".Trim() }, { [int]("0$($_.Ordre)".Trim()) }
 
-$Stats = @{ GpoCreees = 0; Liens = 0; Ignores = 0; Erreurs = 0 }
+$Stats = @{ GpoCreees = 0; Liens = 0; Parametrees = 0; Ignores = 0; Erreurs = 0 }
 Write-Log "Début du traitement : $($Lignes.Count) lignes dans $FichierGpo" -Level INFO
 #endregion
 
-#region --- Création et liaison -----------------------------------------------------------------
+#region --- Passe 1 : création et liaison -----------------------------------------------------------------
 foreach ($L in $Lignes) {
     $Nom   = $L.Nom.Trim()
     $Cible = "$($L.Cible)".Trim()
@@ -146,7 +167,210 @@ foreach ($L in $Lignes) {
 }
 #endregion
 
-$Bilan = "Bilan - $($Stats.GpoCreees) GPO créée(s), $($Stats.Liens) lien(s) posé(s), " +
+#region --- Passe 2 : paramètres des GPO ---------------------------------------------------------
+# Extensions côté client (CSE) déclarées sur l'objet GPO pour que les postes traitent les fichiers déposés
+$CSE = @{
+    Securite    = '[{827D319E-6EAC-11D2-A4EA-00C04F79F83A}{803E14A0-B4FB-11D0-A0D0-00A0C90F574B}]'
+    Lecteurs    = '[{5794DAFD-BE60-433F-88A2-1A31939AC01F}{2EA1A81B-48E5-45E9-8BB7-A6E3AC170006}]'
+    Imprimantes = '[{BC75B1ED-5833-4858-9BB8-CBF0B166DF9D}{A8C42CEA-CDB8-4388-97F4-5831F933DA84}]'
+}
+$SidAdministrateurs = 'S-1-5-32-544'      # groupe local Administrateurs (BUILTIN), identique sur tous les postes
+
+function Get-SidGroupe {
+    param([string]$Nom)
+    try { (Get-ADGroup -Identity $Nom).SID.Value } catch { Write-Log "Groupe $Nom introuvable : paramètre ignoré" -Level WARN; $null }
+}
+
+# Valeur de registre (fichier registry.pol, géré par le module GroupPolicy)
+function Set-Registre {
+    param([string]$Gpo, [string]$Cle, [string]$Valeur, [string]$Type, $Donnee)
+    Set-GPRegistryValue -Name $Gpo -Key $Cle -ValueName $Valeur -Type $Type -Value $Donnee | Out-Null
+}
+
+# Fusion d'une extension dans la liste triée de l'attribut gPC*ExtensionNames
+function Merge-Extensions {
+    param([string]$Actuel, [string]$Ajout)
+    $Table = @{}
+    foreach ($Bloc in ([regex]::Matches("$Actuel$Ajout", '\[([^\]]+)\]') | ForEach-Object { $_.Groups[1].Value })) {
+        $Guids = [regex]::Matches($Bloc, '\{[0-9A-Fa-f-]{36}\}') | ForEach-Object { $_.Value.ToUpper() }
+        $Cse = $Guids[0]
+        if (-not $Table.ContainsKey($Cse)) { $Table[$Cse] = [System.Collections.Generic.SortedSet[string]]::new() }
+        $Guids | Select-Object -Skip 1 | ForEach-Object { [void]$Table[$Cse].Add($_) }
+    }
+    ($Table.Keys | Sort-Object | ForEach-Object { '[' + $_ + (($Table[$_]) -join '') + ']' }) -join ''
+}
+
+# Dépôt d'un fichier dans SYSVOL (modèle de sécurité ou préférence), puis déclaration de l'extension
+# et incrément de version (AD et GPT.INI) pour que les postes réappliquent la GPO.
+# Le fichier n'est réécrit que si son contenu change.
+function Set-FichierGpo {
+    param([string]$Gpo, [ValidateSet('Machine','User')][string]$Partie, [string]$CheminRelatif,
+          [string]$Contenu, [string]$Encodage, [string]$Extension)
+    $Objet  = Get-GPO -Name $Gpo
+    $Id     = '{' + $Objet.Id.ToString().ToUpper() + '}'
+    $Racine = "\\$DnsRoot\SYSVOL\$DnsRoot\Policies\$Id"
+    $Chemin = Join-Path $Racine "$Partie\$CheminRelatif"
+
+    if ((Test-Path $Chemin) -and ((Get-Content $Chemin -Raw) -eq $Contenu)) { Write-Log "GPO $Gpo : $CheminRelatif déjà à jour" -Level INFO; return }
+
+    New-Item -Path (Split-Path $Chemin) -ItemType Directory -Force | Out-Null
+    Set-Content -Path $Chemin -Value $Contenu -Encoding $Encodage -NoNewline
+
+    $DnGpo     = "CN=$Id,CN=Policies,CN=System,$DomainDN"
+    $Attribut  = if ($Partie -eq 'Machine') { 'gPCMachineExtensionNames' } else { 'gPCUserExtensionNames' }
+    $AdGpo     = Get-ADObject -Identity $DnGpo -Properties versionNumber, $Attribut
+    $Increment = if ($Partie -eq 'Machine') { 1 } else { 65536 }      # 16 bits hauts = utilisateur, bas = ordinateur
+    $Version   = [int]$AdGpo.versionNumber + $Increment
+    Set-ADObject -Identity $DnGpo -Replace @{ versionNumber = $Version; $Attribut = (Merge-Extensions $AdGpo.$Attribut $Extension) }
+
+    $GptIni = Join-Path $Racine 'GPT.INI'
+    $Ini = if (Test-Path $GptIni) { Get-Content $GptIni -Raw } else { "[General]`r`nVersion=0`r`n" }
+    $Ini = if ($Ini -match '(?m)^Version=\d+') { $Ini -replace '(?m)^Version=\d+', "Version=$Version" } else { $Ini.TrimEnd() + "`r`nVersion=$Version`r`n" }
+    Set-Content -Path $GptIni -Value $Ini -Encoding Ascii -NoNewline
+    Write-Log "GPO $Gpo : $CheminRelatif écrit (version $Version)" -Level SUCCESS
+}
+
+# Modèle de sécurité (GptTmpl.inf) : appartenance aux groupes restreints et droits utilisateur
+function Set-ModeleSecurite {
+    param([string]$Gpo, [string[]]$GroupMembership = @(), [string[]]$PrivilegeRights = @())
+    $L = @('[Unicode]', 'Unicode=yes', '[Version]', 'signature="$CHICAGO$"', 'Revision=1')
+    if ($GroupMembership) { $L += '[Group Membership]'; $L += $GroupMembership }
+    if ($PrivilegeRights) { $L += '[Privilege Rights]'; $L += $PrivilegeRights }
+    Set-FichierGpo -Gpo $Gpo -Partie Machine -CheminRelatif 'Microsoft\Windows NT\SecEdit\GptTmpl.inf' `
+                   -Contenu (($L -join "`r`n") + "`r`n") -Encodage Unicode -Extension $CSE.Securite
+}
+
+# Ajout d'un groupe de domaine au groupe local Administrateurs, sans retirer les membres existants
+# (forme « Membre de » des groupes restreints, et non « Membres », qui viderait le groupe local)
+function Set-AdminsLocaux {
+    param([string]$Gpo, [string]$Groupe)
+    $Sid = Get-SidGroupe $Groupe; if (-not $Sid) { return }
+    Set-ModeleSecurite -Gpo $Gpo -GroupMembership @("*$($Sid)__Memberof = *$SidAdministrateurs")
+}
+
+# Identifiant stable d'un élément de préférence : le fichier reste identique d'une exécution à l'autre
+function Get-UidStable {
+    param([string]$Texte)
+    $Hash = [System.Security.Cryptography.MD5]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($Texte))
+    '{' + ([guid]::new($Hash)).ToString().ToUpper() + '}'
+}
+
+function Get-FiltreGroupes {
+    param([string[]]$Groupes)
+    $Filtres = @(); $Premier = $true
+    foreach ($G in $Groupes) {
+        $Sid = Get-SidGroupe $G; if (-not $Sid) { continue }
+        $Bool = if ($Premier) { 'AND' } else { 'OR' }; $Premier = $false
+        $Filtres += "<FilterGroup bool=`"$Bool`" not=`"0`" name=`"$NetBIOS\$G`" sid=`"$Sid`" userContext=`"1`" primaryGroup=`"0`" localGroup=`"0`"/>"
+    }
+    if ($Filtres) { '<Filters>' + ($Filtres -join '') + '</Filters>' } else { $null }
+}
+
+$Horodatage = '2026-12-14 00:00:00'     # fixe, pour que le fichier ne change pas à chaque exécution
+
+$Parametres = [ordered]@{
+    'C_ALL_SecuriteBitLocker' = {
+        param($G)
+        $K = 'HKLM\SOFTWARE\Policies\Microsoft\FVE'
+        Set-Registre $G $K 'EncryptionMethodWithXtsOs'      DWord 7     # XTS-AES 256 bits, disque système
+        Set-Registre $G $K 'EncryptionMethodWithXtsFdv'     DWord 7     # XTS-AES 256 bits, disques fixes
+        Set-Registre $G $K 'EncryptionMethodWithXtsRdv'     DWord 4     # AES-CBC 256 bits, disques amovibles (compatibilité)
+        Set-Registre $G $K 'OSRecovery'                     DWord 1     # récupération du disque système configurée
+        Set-Registre $G $K 'OSRecoveryPassword'             DWord 2     # mot de passe de récupération autorisé
+        Set-Registre $G $K 'OSRecoveryKey'                  DWord 2     # clé de récupération autorisée
+        Set-Registre $G $K 'OSManageDRA'                    DWord 0
+        Set-Registre $G $K 'OSHideRecoveryPage'             DWord 1     # l'utilisateur ne gère pas la récupération
+        Set-Registre $G $K 'OSActiveDirectoryBackup'        DWord 1     # sauvegarde dans l'AD
+        Set-Registre $G $K 'OSActiveDirectoryInfoToStore'   DWord 1     # mot de passe et paquet de clés
+        Set-Registre $G $K 'OSRequireActiveDirectoryBackup' DWord 1     # pas de chiffrement sans sauvegarde AD réussie
+    }
+    'C_ALL_DurcissementPostes' = {
+        param($G)
+        foreach ($Profil in 'DomainProfile', 'StandardProfile', 'PublicProfile') {
+            Set-Registre $G "HKLM\SOFTWARE\Policies\Microsoft\WindowsFirewall\$Profil" 'EnableFirewall' DWord 1
+        }
+        Set-Registre $G 'HKLM\SYSTEM\CurrentControlSet\Services\LanmanServer\Parameters' 'SMB1' DWord 0           # SMBv1 serveur
+        Set-Registre $G 'HKLM\SYSTEM\CurrentControlSet\Services\mrxsmb10' 'Start' DWord 4                         # SMBv1 client
+        Set-Registre $G 'HKLM\SYSTEM\CurrentControlSet\Services\LanmanWorkstation' 'DependOnService' MultiString @('Bowser', 'MRxSmb20', 'NSI')
+        Set-AdminsLocaux $G 'GG_ADM_T2_Postes'
+    }
+    'C_CONCEPTION_BlocageUSB' = {
+        param($G)
+        Set-Registre $G 'HKLM\SOFTWARE\Policies\Microsoft\Windows\RemovableStorageDevices' 'Deny_All' DWord 1
+    }
+    'C_PAIEMENT_RestrictionNavigation' = {
+        param($G)
+        Set-Registre $G 'HKLM\SOFTWARE\Policies\Microsoft\Edge\URLBlocklist' '1' String '*'
+        Set-Registre $G 'HKLM\SOFTWARE\Policies\Microsoft\Edge\URLAllowlist' '1' String $SiteBanque
+        Set-Registre $G 'HKLM\SOFTWARE\Policies\Microsoft\Edge\URLAllowlist' '2' String 'edge://*'
+        Set-Registre $G 'HKLM\SOFTWARE\Policies\Microsoft\Edge' 'InPrivateModeAvailability' DWord 1          # navigation privée désactivée
+        if ($SiteBanque -like '*example*') { Write-Log "C_PAIEMENT_RestrictionNavigation : site bancaire fictif ($SiteBanque), relancer avec -SiteBanque" -Level WARN }
+    }
+    'C_PARTAGES_OuvertureSession' = {
+        param($G)
+        $Sid = Get-SidGroupe 'GG_SAR_Tous'; if (-not $Sid) { return }
+        Set-ModeleSecurite -Gpo $G -PrivilegeRights @("SeInteractiveLogonRight = *$Sid,*$SidAdministrateurs")
+    }
+    'C_SERVEURS_AdminsLocaux' = {
+        param($G)
+        Set-AdminsLocaux $G 'GG_ADM_T1_Serveurs'
+    }
+    'U_ALL_LecteursReseau' = {
+        param($G)
+        $Racine = "\\$DnsRoot"
+        $Defs = @(
+            @{ Lettre = $Lecteurs.Perso;  Libelle = 'Perso';  Chemin = "$Racine\perso\%USERNAME%"; Groupes = @() }
+            @{ Lettre = $Lecteurs.Commun; Libelle = 'Commun'; Chemin = "$Racine\partages\Commun";  Groupes = @() }
+            @{ Lettre = $Lecteurs.Plans;  Libelle = 'Plans';  Chemin = "$Racine\partages\Plans";   Groupes = @('GG_USR_Conception', 'GG_USR_Production') }
+        )
+        foreach ($Pop in 'INF', 'USR', 'DIR', 'CPT') {
+            $Defs += @{ Lettre = $Lecteurs.Population; Libelle = $Pop; Chemin = "$Racine\partages\$Pop"; Groupes = @("GG_$($Pop)_Tous") }
+        }
+        $Items = foreach ($D in $Defs) {
+            $Filtre = if ($D.Groupes) { Get-FiltreGroupes $D.Groupes } else { '' }
+            if ($D.Groupes -and -not $Filtre) { continue }      # groupes absents : lecteur non posé
+            $L = $D.Lettre
+            "<Drive clsid=`"{935D1B74-9CB8-4e3c-9914-7DD559B7A417}`" name=`"$($L):`" status=`"$($L):`" image=`"2`" changed=`"$Horodatage`" uid=`"$(Get-UidStable "$G|$L|$($D.Chemin)")`" bypassErrors=`"1`">" +
+            "<Properties action=`"U`" thisDrive=`"NOCHANGE`" allDrives=`"NOCHANGE`" userName=`"`" path=`"$($D.Chemin)`" label=`"$($D.Libelle)`" persistent=`"1`" useLetter=`"1`" letter=`"$L`"/>" +
+            "$Filtre</Drive>"
+        }
+        $Xml = "<?xml version=`"1.0`" encoding=`"utf-8`"?>`r`n<Drives clsid=`"{8FDDCC1A-0C3C-43cd-A6B4-71A6DF20DA8C}`">" + ($Items -join '') + "</Drives>"
+        Set-FichierGpo -Gpo $G -Partie User -CheminRelatif 'Preferences\Drives\Drives.xml' -Contenu $Xml -Encodage UTF8 -Extension $CSE.Lecteurs
+    }
+    'U_ALL_Imprimantes' = {
+        param($G)
+        $Nom = Split-Path $Imprimante -Leaf
+        $Xml = "<?xml version=`"1.0`" encoding=`"utf-8`"?>`r`n<Printers clsid=`"{1F577D12-3D1B-471e-A1B7-060317597B9C}`">" +
+               "<SharedPrinter clsid=`"{9A5E9697-9095-436d-A0EE-4D128FDFBCE5}`" name=`"$Nom`" status=`"$Nom`" image=`"2`" changed=`"$Horodatage`" uid=`"$(Get-UidStable "$G|$Imprimante")`" bypassErrors=`"1`">" +
+               "<Properties action=`"U`" comment=`"`" path=`"$Imprimante`" location=`"`" default=`"1`" skipLocal=`"0`" deleteAll=`"0`" persistent=`"0`" deleteMaps=`"0`" port=`"`"/>" +
+               "</SharedPrinter></Printers>"
+        Set-FichierGpo -Gpo $G -Partie User -CheminRelatif 'Preferences\Printers\Printers.xml' -Contenu $Xml -Encodage UTF8 -Extension $CSE.Imprimantes
+    }
+    'U_SAR_HorairesConnexion' = {
+        param($G)
+        Write-Log "U_SAR_HorairesConnexion : non automatisée. Windows ne ferme pas une session ouverte à la fin des heures d'ouverture de session ; il faut une tâche planifiée (préavis + déconnexion) et les plages horaires sur les comptes, que AddUsersAndComputers ne pose pas encore" -Level WARN
+    }
+}
+
+if ($SansParametres) {
+    Write-Log "Paramètres non posés (-SansParametres)" -Level INFO
+}
+else {
+    foreach ($Nom in ($Lignes | ForEach-Object { $_.Nom.Trim() } | Where-Object { $Parametres.Contains($_) } | Select-Object -Unique)) {
+        if (-not (Get-GpoParNom $Nom)) {
+            if (-not $WhatIfPreference) { Write-Log "Paramètres de $Nom ignorés : GPO absente" -Level ERROR; $Stats.Erreurs++ }
+            else { [void]$PSCmdlet.ShouldProcess($Nom, 'Poser les paramètres') }
+            continue
+        }
+        if ($PSCmdlet.ShouldProcess($Nom, 'Poser les paramètres')) {
+            try   { & $Parametres[$Nom] $Nom; $Stats.Parametrees++; Write-Log "GPO $Nom : paramètres posés" -Level SUCCESS }
+            catch { Write-Log "ECHEC paramètres de $Nom : $($_.Exception.Message)" -Level ERROR; $Stats.Erreurs++ }
+        }
+    }
+}
+#endregion
+
+$Bilan = "Bilan - $($Stats.GpoCreees) GPO créée(s), $($Stats.Liens) lien(s) posé(s), $($Stats.Parametrees) GPO paramétrée(s), " +
          "$($Stats.Ignores) déjà présente(s), $($Stats.Erreurs) erreur(s)"
 Write-Log $Bilan -Level INFO
 Write-Host $Bilan
