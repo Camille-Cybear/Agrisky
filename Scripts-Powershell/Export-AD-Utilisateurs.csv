@@ -1,0 +1,7 @@
+Matricule,Prenom,Nom,Categorie,Population,Service,Site,Societe,Expiration,OU,Description,Groupes
+JD0042I,John,Doe,I,INF,Informatique,ORL,Agrisky,,Utilisateurs/INF,INF - Informatique,"GG_INF_Tous,GG_ORL_Tous"
+AL0043I,Alice,Leroy,I,DIR,Ressources Humaines,ORL,Agrisky,,Utilisateurs/DIR,DIR - Ressources Humaines,"GG_DIR_Tous,GG_ORL_Tous,GG_DIR_RH"
+PM0044I,Paul,Martin,I,CPT,Comptabilite,ORL,Agrisky,,Utilisateurs/CPT,CPT - Comptabilite,"GG_CPT_Tous,GG_ORL_Tous,GG_CPT_Paiement"
+CB0045I,Claire,Bernard,I,USR,Bureau d'etudes,ORL,Agrisky,,Utilisateurs/USR,USR - Bureau d'etudes,"GG_USR_Tous,GG_ORL_Tous,GG_USR_Conception"
+LD0046I,Luc,Dubois,I,USR,Production,SAR,Agrisky,,Utilisateurs/USR,USR - Production,"GG_USR_Tous,GG_SAR_Tous,GG_USR_Production"
+SM0047E,Sophie,Moreau,E,USR,SAV,NOM,PrestataireSAV,2026-12-31,Utilisateurs/USR,USR - SAV,"GG_USR_Tous,GG_NOM_Tous,GG_USR_SAV"

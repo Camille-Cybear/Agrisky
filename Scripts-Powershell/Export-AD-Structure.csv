@@ -1,0 +1,55 @@
+Type,Nom,Emplacement,Description,Remarques,MembreDe
+OU,_ADMIN,,Acces restreint au service Informatique (modele Tiering ANSSI),,
+OU,Comptes-T0,_ADMIN,Administrateurs du domaine (Tier 0),,
+OU,Comptes-T1,_ADMIN,Administrateurs des serveurs (Tier 1),,
+OU,Comptes-T2,_ADMIN,Administrateurs des postes et support (Tier 2),,
+OU,Groupes-Admin,_ADMIN,Groupes d'administration,,
+OU,Bastion,_ADMIN,Serveurs d'administration,,
+OU,Postes-Admin,_ADMIN,Postes d'administration,,
+OU,Utilisateurs,,Comptes utilisateurs standard par population,,
+OU,INF,Utilisateurs,Population Informatique (V10-ADMINS),,
+OU,USR,Utilisateurs,Population Salaries standards (V40-USERS),,
+OU,DIR,Utilisateurs,Population Direction et donnees sensibles (V50-DIRECTION),,
+OU,CPT,Utilisateurs,Population Comptabilite (V60-COMPTA),,
+OU,Postes,,Postes de travail par site et usage,,
+OU,ORL,Postes,Postes du siege d'Orleans,,
+OU,Standard,Postes/ORL,Postes standards Orleans,,
+OU,Conception,Postes/ORL,Bureau d'etudes Orleans (GPO durcies),,
+OU,Paiement,Postes/ORL,Poste comptable dedie au paiement,,
+OU,SAR,Postes,Postes du site de production de Saran,,
+OU,Partages,Postes/SAR,Postes partages atelier et entrepot Saran,,
+OU,Portables,Postes,Ordinateurs portables nomades,,
+OU,Serveurs,,Serveurs du domaine,,
+OU,Infrastructure,Serveurs,Fichiers GLPI supervision journaux IPBX,,
+OU,DMZ,Serveurs,Serveurs en zone demilitarisee,,
+OU,Groupes,,Groupes de securite AGDLP,,
+OU,Roles,Groupes,Groupes globaux metiers et populations (GG),,
+OU,Ressources,Groupes,Groupes domaine local d'acces aux ressources (DL),,
+OU,Comptes-Service,,Comptes de service gMSA et applicatifs,,
+OU,Desactives,,Comptes et postes desactives en attente de suppression,,
+GG,GG_ADM_T0_Annuaire,_ADMIN/Groupes-Admin,Administrateurs Tier 0 annuaire,Groupe T0,Admins du domaine
+GG,GG_ADM_T1_Serveurs,_ADMIN/Groupes-Admin,Administrateurs Tier 1 serveurs,GPO C_SERVEURS_AdminsLocaux,
+GG,GG_ADM_T2_Postes,_ADMIN/Groupes-Admin,Administrateurs Tier 2 postes,GPO C_ALL_DurcissementPostes,
+GG,GG_INF_Tous,Groupes/Roles,Tous les comptes Informatique,Population INF,DL_FIC_INF_RW
+GG,GG_USR_Tous,Groupes/Roles,Tous les comptes Salaries,Population USR,DL_FIC_USR_RW
+GG,GG_DIR_Tous,Groupes/Roles,Tous les comptes Direction,Population DIR,DL_FIC_DIR_RW
+GG,GG_CPT_Tous,Groupes/Roles,Tous les comptes Comptabilite,Population CPT,DL_FIC_CPT_RW
+GG,GG_ORL_Tous,Groupes/Roles,Tous les salaries du site d'Orleans,Site ORL,DL_FIC_Commun_RW
+GG,GG_SAR_Tous,Groupes/Roles,Tous les salaries du site de Saran,Site SAR,DL_FIC_Commun_RW
+GG,GG_NOM_Tous,Groupes/Roles,Tous les collaborateurs nomades,Site NOM,DL_FIC_Commun_RW
+GG,GG_USR_Conception,Groupes/Roles,Salaries du Bureau d'Etudes,Role metier,DL_FIC_Plans_RW
+GG,GG_USR_Production,Groupes/Roles,Salaries de la Production,Role metier,DL_FIC_Plans_RO
+GG,GG_USR_SAV,Groupes/Roles,Salaries du SAV,Role metier,
+GG,GG_DIR_RH,Groupes/Roles,Ressources Humaines,Role metier,
+GG,GG_CPT_Paiement,Groupes/Roles,Utilisateurs habilites poste paiement,Role metier,
+GG,GG_PC_Conception,Groupes/Roles,Postes du bureau d'etudes,Filtrage GPO,
+GG,GG_PC_Partages,Groupes/Roles,Postes partages de Saran,Filtrage GPO,
+DL,DL_FIC_INF_RW,Groupes/Ressources,Acces lecture/ecriture partage INF,,
+DL,DL_FIC_USR_RW,Groupes/Ressources,Acces lecture/ecriture partage USR,,
+DL,DL_FIC_DIR_RW,Groupes/Ressources,Acces lecture/ecriture partage DIR,,
+DL,DL_FIC_CPT_RW,Groupes/Ressources,Acces lecture/ecriture partage CPT,,
+DL,DL_FIC_Commun_RW,Groupes/Ressources,Acces lecture/ecriture partage Commun,,
+DL,DL_FIC_Plans_RW,Groupes/Ressources,Acces lecture/ecriture partage Plans,,
+DL,DL_FIC_Plans_RO,Groupes/Ressources,Acces lecture seule partage Plans,,
+DL,DL_IMP_ORL-E1_Print,Groupes/Ressources,Droit d'impression Orleans Etage 1,,
+
