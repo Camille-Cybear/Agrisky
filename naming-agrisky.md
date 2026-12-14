@@ -42,7 +42,7 @@ Les codes suivent les VLAN qui accueillent des utilisateurs : un salarié est ra
 | Code | Population | VLAN |
 |---|---|---|
 | `INF` | Service Informatique (comptes standard) | `V10-ADMINS` |
-| `USR` | Salariés des services (dont bureau d'études, atelier, entrepôt) | `V40-USERS` |
+| `USR` | Salariés des services (dont bureau d'études, atelier, entrepôt) | `V40-USERS` (siège), `V140-USERS` (Saran) |
 | `DIR` | Direction et données sensibles (RH, paie, finance) | `V50-DIRECTION` |
 | `CPT` | Comptabilité (seul le poste de paiement est en `V60-COMPTA`, les autres en `V50-DIRECTION`) | `V60-COMPTA` |
 
@@ -285,22 +285,22 @@ Enregistrements en minuscules dans la zone `agrisky.lan` : `orl-dc01.agrisky.lan
 
 ## VLAN
 
-Format : **`V<ID>-<NOM>`** (nom des VLAN sur les commutateurs). Mêmes identifiants sur les deux sites.
+Format : **`V<ID>-<NOM>`** (nom des VLAN sur les commutateurs). Le numéro de VLAN est égal au 3e octet du réseau : au siège, l'ID est le numéro du rôle (V40-USERS → 172.16.40.0) ; à Saran, 100 + ce numéro (V140-USERS → 172.16.140.0). Un même ID ne désigne donc jamais deux réseaux différents. Seul V999-DEADZONE, sans adresse, est commun aux deux sites.
 
-| VLAN | Nom | Siège | Saran |
-|---|---|---|---|
-| 10 | `V10-ADMINS` | ✓ | ✓ |
-| 15 | `V15-AD` | ✓ | ✓ |
-| 20 | `V20-SERVEURS` | ✓ | ✓ |
-| 30 | `V30-SAUVEGARDE` | ✓ | ✓ |
-| 40 | `V40-USERS` | ✓ | ✓ |
-| 50 | `V50-DIRECTION` | ✓ | – |
-| 60 | `V60-COMPTA` | ✓ | – |
-| 70 | `V70-TOIP` | ✓ | ✓ |
-| 80 | `V80-OT` | – | ✓ |
-| 90 | `V90-INVITES` | ✓ | ✓ |
-| 100 | `V100-DMZ` | ✓ | – |
-| 999 | `V999-DEADZONE` | ✓ | ✓ |
+| Rôle | Siège | Saran |
+|---|---|---|
+| Administration | `V10-ADMINS` | `V110-ADMINS` |
+| Annuaire | `V15-AD` | `V115-AD` |
+| Serveurs | `V20-SERVEURS` | `V120-SERVEURS` |
+| Sauvegarde | `V30-SAUVEGARDE` | `V130-SAUVEGARDE` |
+| Utilisateurs | `V40-USERS` | `V140-USERS` |
+| Direction | `V50-DIRECTION` | – |
+| Poste de paiement | `V60-COMPTA` | – |
+| Téléphonie IP | `V70-TOIP` | `V170-TOIP` |
+| Équipements de l'atelier | – | `V180-OT` |
+| Invités | `V90-INVITES` | `V190-INVITES` |
+| DMZ | `V100-DMZ` | – |
+| Ports inutilisés | `V999-DEADZONE` | `V999-DEADZONE` |
 
 ### Interfaces OPNsense
 
@@ -328,8 +328,8 @@ La référence renvoie à la matrice des flux du DAT : chaque règle ouverte est
 
 | SSID | Usage | VLAN |
 |---|---|---|
-| `AGRISKY` | Salariés, authentification 802.1X par compte AD | 40 |
-| `AGRISKY-INVITES` | Visiteurs, Internet uniquement | 90 |
+| `AGRISKY` | Salariés, authentification 802.1X par compte AD | 40 (siège) / 140 (Saran) |
+| `AGRISKY-INVITES` | Visiteurs, Internet uniquement | 90 (siège) / 190 (Saran) |
 
 ---
 
