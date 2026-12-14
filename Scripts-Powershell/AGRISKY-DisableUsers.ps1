@@ -39,7 +39,7 @@ param(
     [Parameter(ParameterSetName = 'Urgence')]
     [string]$Ticket = '',
 
-    [string]$OuDesactives = 'AGRISKY/Desactives'
+    [string]$OuDesactives = 'Desactives'
 )
 
 $ErrorActionPreference = 'Stop'

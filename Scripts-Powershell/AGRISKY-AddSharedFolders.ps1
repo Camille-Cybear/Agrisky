@@ -45,7 +45,7 @@
 param(
     # Dossier racine des données sur le serveur de fichiers (idéalement un disque dédié)
     [string]$Racine = 'D:\Donnees',
-    [string]$OuUtilisateurs = 'AGRISKY/Utilisateurs',
+    [string]$OuUtilisateurs = 'Utilisateurs',
     [switch]$ReappliquerAcl,
     [int]$QuotaPersoGo   = 2,
     [int]$QuotaPartageGo = 20,

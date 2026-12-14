@@ -56,33 +56,44 @@ Principe : **les OU servent à appliquer des GPO et à déléguer l'administrati
 
 ```text
 agrisky.lan
+├── Builtin, Computers, Users      ← conteneurs par défaut, ne pas utiliser
 ├── Domain Controllers              ← OU par défaut, ne pas déplacer les DC
-└── AGRISKY
-    ├── _ADMIN                      ← accès restreint au service Informatique
-    │   ├── Comptes-T0              ← administrateurs du domaine
-    │   ├── Comptes-T1              ← administrateurs des serveurs
-    │   ├── Comptes-T2              ← administrateurs des postes (support)
-    │   ├── Groupes-Admin
-    │   └── Bastion                 ← serveur(s) d'administration
-    ├── Utilisateurs
-    │   ├── INF, USR, DIR, CPT
-    ├── Postes
-    │   ├── ORL
-    │   │   ├── Standard
-    │   │   ├── Conception          ← bureau d'études : GPO durcies
-    │   │   └── Paiement            ← poste comptable dédié
-    │   ├── SAR
-    │   │   └── Partages            ← postes partagés atelier/entrepôt
-    │   └── Portables               ← nomades
-    ├── Serveurs
-    │   ├── Infrastructure          ← fichiers, GLPI, supervision, journaux, IPBX
-    │   └── DMZ                     ← si le serveur web est joint au domaine (déconseillé)
-    ├── Groupes
-    │   ├── Roles                   ← groupes globaux (GG)
-    │   └── Ressources              ← groupes domaine local (DL)
-    ├── Comptes-Service
-    └── Desactives                  ← comptes et postes en attente de suppression
+├── _ADMIN                          ← accès restreint au service Informatique
+│   ├── Comptes-T0                  ← administrateurs du domaine
+│   ├── Comptes-T1                  ← administrateurs des serveurs
+│   ├── Comptes-T2                  ← administrateurs des postes (support)
+│   ├── Groupes-Admin
+│   ├── Bastion                     ← serveur(s) d'administration
+│   └── Postes-Admin                ← postes d'administration
+├── Utilisateurs
+│   └── INF, USR, DIR, CPT
+├── Postes
+│   ├── ORL
+│   │   ├── Standard
+│   │   ├── Conception              ← bureau d'études : GPO durcies
+│   │   └── Paiement                ← poste comptable dédié
+│   ├── SAR
+│   │   └── Partages                ← postes partagés atelier/entrepôt
+│   └── Portables                   ← nomades
+├── Serveurs
+│   ├── Infrastructure              ← fichiers, GLPI, supervision, journaux, IPBX
+│   └── DMZ                         ← si le serveur web est joint au domaine (déconseillé)
+├── Groupes
+│   ├── Roles                       ← groupes globaux (GG)
+│   └── Ressources                  ← groupes domaine local (DL)
+├── Comptes-Service
+└── Desactives                      ← comptes et postes en attente de suppression
 ```
+
+**Pas d'OU racine « AGRISKY »** : les OU sont créées directement sous le domaine, comme sur la maquette déjà en place. Conséquences assumées :
+
+- `_ADMIN` est au même niveau que les autres branches : aucune GPO ni délégation posée sur les OU utilisateurs, postes ou serveurs ne peut atteindre les comptes T0 (isolement recommandé par l'ANSSI) ;
+- une GPO commune à toutes les branches se lie sur chaque OU concernée, jamais à la racine du domaine (réservée à la Default Domain Policy) ;
+- les objets créés par Windows restent dans les conteneurs par défaut (`Users`, `Computers`) : rediriger ces conteneurs (`redirusr`, `redircmp`) vers `Utilisateurs` et `Postes` est recommandé pour qu'un objet créé hors script ne reste pas sans GPO.
+
+En production, une OU racine au nom de l'entreprise reste une alternative courante (un seul point de liaison des GPO et de délégation).
+
+Chemins des OU dans le registre et les scripts : relatifs au domaine, sans préfixe (`Utilisateurs/INF`, `Postes/ORL/Conception`, `_ADMIN/Comptes-T0`).
 
 **Pourquoi les utilisateurs par population et les postes par usage** : les GPO utilisateur suivent la population (lecteurs réseau, restrictions), les GPO ordinateur suivent l'usage du poste (durcissement du bureau d'études, poste de paiement, postes partagés de Saran), indépendamment de qui s'y connecte.
 
