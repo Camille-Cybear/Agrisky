@@ -29,7 +29,7 @@
          - C_SERVEURS_AdminsLocaux          : GG_ADM_T1_Serveurs administrateurs locaux
          - U_ALL_LecteursReseau             : lecteurs perso, population, Commun et Plans, filtrés par groupe
          - U_ALL_Imprimantes                : imprimante partagée (-Imprimante)
-         - U_SAR_HorairesConnexion          : non automatisée (voir avertissement du journal)
+         - U_SAR_HorairesConnexion          : créée et liée, sans paramètre (hors périmètre)
        Les paramètres sont réécrits à chaque exécution avec les mêmes valeurs : relancer le script
        remet une GPO modifiée à la main dans l'état du registre.
 
@@ -348,7 +348,7 @@ $Parametres = [ordered]@{
     }
     'U_SAR_HorairesConnexion' = {
         param($G)
-        Write-Log "U_SAR_HorairesConnexion : non automatisée. Windows ne ferme pas une session ouverte à la fin des heures d'ouverture de session ; il faut une tâche planifiée (préavis + déconnexion) et les plages horaires sur les comptes, que AddUsersAndComputers ne pose pas encore" -Level WARN
+        Write-Log "U_SAR_HorairesConnexion : créée et liée, sans paramètre (hors périmètre du script)" -Level INFO
     }
 }
 
