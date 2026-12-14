@@ -11,7 +11,7 @@ Ce document regroupe l'ensemble des commandes PowerShell de configuration des ma
 | Site | VLAN | Réseau | Passerelle |
 |---|---|---|---|
 | Siège | V15-AD | `172.16.15.0/29` | `172.16.15.1` |
-| Saran | V15-AD | `172.16.115.0/29` | `172.16.115.1` |
+| Saran | V115-AD | `172.16.115.0/29` | `172.16.115.1` |
 
 À exécuter étape par étape : un redémarrage sépare certaines étapes. Vérifier d'abord le nom de la carte réseau avec `Get-NetAdapter`, puis l'adapter dans la variable ci-dessous.
 
@@ -21,7 +21,7 @@ $If = "Ethernet"   # à adapter selon Get-NetAdapter
 
 ### Prérequis (hors PowerShell)
 
-- **Proxmox** : carte réseau de la VM 3002 sur `vmbr3001`, `tag=15`.
+- **Proxmox** : carte réseau de la VM 3002 (ORL-DC01) sur `vmbr3001`, `tag=15` ; pour SAR-DC02, `tag=115`.
 - **OPNsense** : interface AD en `172.16.15.1/29`, et une règle `AD net` → `172.16.15.1` port 53.
 - **Mot de passe de l'Administrateur local robuste** : il devient celui de l'Administrateur du domaine à la création de la forêt.
 
