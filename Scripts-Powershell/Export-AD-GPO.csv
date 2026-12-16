@@ -1,0 +1,10 @@
+Nom,Cible,OU,Ordre,Description
+C_ALL_SecuriteBitLocker,Ordinateur,,1,Chiffrement BitLocker XTS-AES 256 bits avec sauvegarde de la cle dans l'AD
+C_ALL_DurcissementPostes,Ordinateur,,2,Pare-feu actif, desactivation SMBv1 et ajout de GG_ADM_T2_Postes en admin local
+U_ALL_LecteursReseau,Utilisateur,,3,Mappage des lecteurs reseau (Perso, Commun, Plans et par population)
+U_ALL_Imprimantes,Utilisateur,,4,Deploiement de l'imprimante partagee par defaut
+C_CONCEPTION_BlocageUSB,Ordinateur,Postes/ORL/Conception,1,Blocage de tous les peripheriques de stockage amovibles
+C_PAIEMENT_RestrictionNavigation,Ordinateur,Postes/ORL/Paiement,1,Restriction Edge au site bancaire et desactivation navigation privee
+C_PARTAGES_OuvertureSession,Ordinateur,Serveurs/Partages,1,Ouverture de session locale limitee a GG_SAR_Tous et Administrateurs
+C_SERVEURS_AdminsLocaux,Ordinateur,Serveurs,1,Ajout de GG_ADM_T1_Serveurs aux administrateurs locaux
+U_SAR_HorairesConnexion,Utilisateur,Utilisateurs,1,Restriction des horaires de connexion (parametrage manuel)
